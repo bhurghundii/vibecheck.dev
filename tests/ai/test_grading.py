@@ -16,7 +16,9 @@ import pytest
 
 from app.ai import grading
 from app.ai.grading import (
+    GOBLINS,
     HIGH_LEVEL_QUESTION,
+    HIGH_LEVEL_QUIP,
     GradingError,
     RealGrader,
     _grade_system_prompt,
@@ -187,6 +189,71 @@ async def test_generate_exam_strips_a_fence() -> None:
     grader = _grader_with(f"```json\n{_questions_response(('q2', 1, 1))}\n```")
     questions = await grader.generate_exam("l1\nl2", 2)
     assert [q.question for q in questions] == [HIGH_LEVEL_QUESTION, "q2"]
+
+
+@pytest.mark.anyio
+async def test_generate_exam_keeps_each_goblin_and_quip() -> None:
+    raw = json.dumps(
+        {
+            "questions": [
+                {
+                    "goblin": "security",
+                    "quip": "Who let this input in?",
+                    "question": "Where is the token checked?",
+                    "start_line": 1,
+                    "end_line": 2,
+                    "reference_answer": "r",
+                },
+                {
+                    "goblin": "clumsy",
+                    "quip": "  Oops.  ",
+                    "question": "What happens on an empty list?",
+                    "start_line": 2,
+                    "end_line": 2,
+                    "reference_answer": "r",
+                },
+            ]
+        }
+    )
+    questions = await _grader_with(raw).generate_exam("l1\nl2", 3)
+    assert [(q.goblin, q.quip) for q in questions] == [
+        ("lorekeeper", HIGH_LEVEL_QUIP),
+        ("security", "Who let this input in?"),
+        ("clumsy", "Oops."),
+    ]
+
+
+@pytest.mark.anyio
+async def test_generate_exam_unknown_goblin_falls_back_to_the_lorekeeper() -> None:
+    raw = json.dumps(
+        {"questions": [{"goblin": "dragon", "question": "q", "start_line": 1, "end_line": 1}]}
+    )
+    questions = await _grader_with(raw).generate_exam("l1\nl2", 2)
+    assert (questions[1].question, questions[1].goblin, questions[1].quip) == ("q", "lorekeeper", "")
+
+
+def test_exam_prompt_introduces_every_goblin() -> None:
+    from app.ai.grading import _exam_system_prompt
+
+    prompt = _exam_system_prompt(3)
+    for key, goblin in GOBLINS.items():
+        assert f"`{key}`: {goblin.name}" in prompt
+    assert "no role-play in it" in prompt
+
+
+def test_exam_schema_limits_goblin_to_the_party() -> None:
+    from app.ai.grading import _EXAM_QUESTIONS_SCHEMA
+
+    item = _EXAM_QUESTIONS_SCHEMA["properties"]["questions"]["items"]
+    assert item["properties"]["goblin"]["enum"] == list(GOBLINS)
+    assert {"goblin", "quip"} <= set(item["required"])
+
+
+def test_interpretation_prompt_asks_for_the_goblin_angles() -> None:
+    from app.ai.grading import _INTERPRETATION_SYSTEM_PROMPT
+
+    for heading in ("Performance:", "Security:", "Failure modes:"):
+        assert heading in _INTERPRETATION_SYSTEM_PROMPT
 
 
 @pytest.mark.anyio
@@ -391,9 +458,9 @@ async def test_unparseable_retry_after_falls_back(no_sleep) -> None:
 
 
 def test_exam_prompt_forbids_git_metadata_and_padding() -> None:
-    from app.ai.grading import _EXAM_GEN_SYSTEM_PROMPT
+    from app.ai.grading import _exam_system_prompt
 
-    prompt = _EXAM_GEN_SYSTEM_PROMPT.format(count=3)
+    prompt = _exam_system_prompt(3)
     assert "Never ask about git metadata" in prompt
     assert "Never pad" in prompt
 

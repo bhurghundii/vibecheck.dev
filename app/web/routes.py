@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app.ai.grading import GradingError
+from app.ai.grading import GOBLINS, GradingError
 from app.db.exam import record_attempt, record_explanation, skip_question
 from app.db.sessions import build_session_url, fetch_session_by_token, restart_session
 from app.evaluator import question_count_for
@@ -104,6 +104,20 @@ def _questions(session: dict) -> list[dict]:
         if out:
             return out
     return [{"question": session["question"]}]
+
+
+def _speaker(question: dict) -> dict | None:
+    """The goblin asking this question, for the dialogue box; None for rows
+    written before the goblins, or one naming a goblin that no longer exists."""
+    goblin = GOBLINS.get(question.get("goblin") or "")
+    if goblin is None:
+        return None
+    return {
+        "key": question["goblin"],
+        "name": goblin.name,
+        "title": goblin.title,
+        "quip": question.get("quip") or "",
+    }
 
 
 def _resolved(marks: dict, index: int) -> bool:
@@ -201,6 +215,7 @@ def _screen_context(
         "step_number": number + 1,
         "steps_total": total,
         "question": current["question"],
+        "speaker": _speaker(current),
         "is_high_level": is_high_level,
         "diff_lines": diff_lines,
         "slice_lines": _slice_diff(diff_lines, start, end),
@@ -517,6 +532,7 @@ def _render_result(request: Request, session: dict, questions: list[dict], marks
         items.append(
             {
                 "question": q["question"],
+                "speaker": _speaker(q),
                 "state": entry.get("state", "unreached"),
                 "answer": last["answer"] if last else "",
                 "note": last["note"] if last else None,

@@ -10,6 +10,7 @@
   .add { color: green; }
   .remove { color: #b00; }
   .question-q { font-weight: 600; margin: 1.5rem 0 0.5rem; }
+  .asked-by { font-weight: normal; color: #666; }
   .answer { background: #f6f8fa; padding: 1rem; }
   .verdict { font-weight: bold; }
   .score { color: #555; margin-top: 0.25rem; }
@@ -41,7 +42,7 @@
   <p class="score">{{ score }} of {{ total }} correct.</p>
 
   {% for item in items -%}
-  <p class="question-q">{{ loop.index }}. {{ item.question }}</p>
+  <p class="question-q">{{ loop.index }}. {{ item.question }}{% if item.speaker %} <span class="asked-by">asked by {{ item.speaker.name }}, {{ item.speaker.title }}</span>{% endif %}</p>
   {% if item.state == "passed" -%}
   <div class="answer">{{ item.answer|markdown }}</div>
   <p class="mark-pass">Correct</p>

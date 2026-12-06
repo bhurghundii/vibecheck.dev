@@ -26,6 +26,17 @@
 
 **Added**
 
+- A party of goblins asks the questions. Each scoped question comes from
+  one of four goblins with its own angle: Old Mossbeard the Lorekeeper
+  (does the change hang together, and do you understand the whole of it),
+  Zipzap the Speed Goblin (performance), Bumblefoot the Clumsy Goblin (edge
+  cases and what breaks) and Lockjaw the Security Goblin. A goblin only
+  speaks when the diff gives it something real. Each screen shows the
+  goblin and a one-line in-character quip, and read in order the quips make
+  a conversation; the question itself stays plain, so marking is unchanged.
+  The blind interpretation now also notes the performance, security and
+  failure-mode points the diff makes visible, so those questions can be
+  marked. Sessions created before this change show no goblins.
 - A local `vibecheck` command: the same walkthrough in your terminal, against
   your branch (`vibecheck`), a PR (`vibecheck --pr 123`) or a diff file, with
   your own `ANTHROPIC_API_KEY` and no server. Practice only; it stores nothing

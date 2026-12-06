@@ -12,6 +12,14 @@
   .gutter { color: #aaa; user-select: none; }
   .progress { color: #888; font-size: 0.9rem; margin: 0; }
   .question { font-size: 1.25rem; margin: 0.25rem 0 0.75rem; }
+  .speaker { border: 2px solid #333; border-left-width: 6px; border-radius: 4px; padding: 0.6rem 0.9rem; margin: 0.75rem 0 0.5rem; background: #fffdf5; }
+  .speaker-name { font-weight: 700; margin: 0; }
+  .speaker-title { font-weight: normal; color: #666; }
+  .speaker-quip { font-style: italic; margin: 0.25rem 0 0; }
+  .speaker-lorekeeper { border-left-color: #7a5c2e; }
+  .speaker-performance { border-left-color: #c98a00; }
+  .speaker-clumsy { border-left-color: #2f7d4a; }
+  .speaker-security { border-left-color: #a12a2a; }
   .slice-caption { color: #888; font-size: 0.9rem; font-family: monospace; margin: 0 0 0.25rem; }
   pre.slice { margin-top: 0; }
   textarea { width: 100%; min-height: 7rem; font-family: inherit; font-size: 1rem; box-sizing: border-box; }
@@ -42,6 +50,12 @@
   <h1>{{ repo }} #{{ pr_number }}</h1>
 
   <p class="progress">Question {{ step_number }} of {{ steps_total }}</p>
+  {% if speaker %}
+  <div class="speaker speaker-{{ speaker.key }}">
+    <p class="speaker-name">{{ speaker.name }} <span class="speaker-title">{{ speaker.title }}</span></p>
+    {% if speaker.quip %}<p class="speaker-quip">"{{ speaker.quip }}"</p>{% endif %}
+  </div>
+  {% endif %}
   <p class="question">{{ question }}</p>
 
   {% if is_high_level %}

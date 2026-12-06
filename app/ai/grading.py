@@ -3,6 +3,11 @@
 interpret reads the diff blind, once, at session creation, so no answer is in
 view to rationalise toward. generate_exam writes the questions, and
 grade_answer marks one screen against the stored interpretation.
+
+The questions are asked by a party of goblins (GOBLINS), each with its own
+angle on the change. A question carries the goblin who asks it and a short
+in-character `quip`; the `question` itself stays plain, so marking and the
+reference answer never depend on the role-play.
 """
 
 from __future__ import annotations
@@ -17,13 +22,61 @@ from typing import Any, Protocol
 import httpx
 
 MODEL = "claude-opus-5"
-PROMPT_VERSION = "v8"
+PROMPT_VERSION = "v9"
 
 _API_URL = "https://api.anthropic.com/v1/messages"
 _API_VERSION = "2023-06-01"
 
+
+
+@dataclass(frozen=True)
+class Goblin:
+    """One member of the questioning party: who they are and what they hunt for."""
+
+    name: str
+    title: str
+    # What the goblin asks about, as the exam prompt describes it to the model.
+    hunts: str
+
+
+# Keyed by the `goblin` value stored on each question. Order is the order the
+# exam prompt introduces them in.
+GOBLINS: dict[str, Goblin] = {
+    "lorekeeper": Goblin(
+        name="Old Mossbeard",
+        title="the Lorekeeper",
+        hunts="whether the developer understands the change as a whole: why a part "
+        "exists, how it connects to the rest of the change, and what the change as "
+        "a whole now does differently",
+    ),
+    "performance": Goblin(
+        name="Zipzap",
+        title="the Speed Goblin",
+        hunts="cost: work done in a loop or per request, repeated queries or calls, "
+        "unbounded growth in memory or time, blocking calls, missing limits or "
+        "caching",
+    ),
+    "clumsy": Goblin(
+        name="Bumblefoot",
+        title="the Clumsy Goblin",
+        hunts="ways to break it: empty, missing, duplicate or oversized input, "
+        "off-by-one and boundary cases, error paths, ordering and concurrency, and "
+        "existing behaviour or callers the change could break",
+    ),
+    "security": Goblin(
+        name="Lockjaw",
+        title="the Security Goblin",
+        hunts="trust: untrusted input reaching queries, shells, paths or HTML, "
+        "authentication and authorisation checks, secrets, and data exposed in "
+        "responses or logs",
+    ),
+}
+DEFAULT_GOBLIN = "lorekeeper"
+
 # Fixed first question; it covers the whole change, so it has no line anchor.
+# The Lorekeeper always asks it, so the party opens with the whole story.
 HIGH_LEVEL_QUESTION = "How does this change work on a high level?"
+HIGH_LEVEL_QUIP = "Hold your axes, the lot of you. Before anyone pokes at it, the traveller tells us the tale."
 
 _MAX_TOKENS = 16000
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504, 529})
@@ -37,12 +90,29 @@ answer — do not speculate about one.
 
 List the discrete, verifiable claims about what this diff changes, as a \
 short bulleted list. Base every claim strictly on what the diff shows. Do \
-not infer intent beyond what the diff makes visible."""
+not infer intent beyond what the diff makes visible.
+
+Then add three short sections, headed "Performance:", "Security:" and \
+"Failure modes:", each a bulleted list of what the diff itself makes visible \
+on that front: costs it adds or removes, how it handles untrusted input or \
+access, and inputs or conditions that would make it misbehave. Write \
+"Nothing visible." under a heading when the diff gives nothing to say."""
 
 _EXAM_GEN_SYSTEM_PROMPT = """\
 You are setting a short, paged exam that checks whether a developer \
 understands a code diff they are responsible for. Each question gets its \
 own screen, which shows the slice of the diff the question is about.
+
+The questions are asked by a party of goblins, each hunting for something \
+different:
+{party}
+
+Pick the goblin whose hunt fits each question, and set its `goblin` field \
+to that goblin's key. A goblin speaks only when the diff gives it something \
+real: no security question about a CSS colour, no performance question \
+about a typo fix. When the change does support several angles, spread the \
+questions across the goblins rather than letting one ask them all. There \
+are no quotas.
 
 Write up to {count} questions, fewer if the change does not have that many \
 distinct parts worth asking about. Never pad: a small change deserves a \
@@ -63,7 +133,16 @@ actually appear in the numbered diff.
 - Keep the range tight — the few lines the question is really about, plus \
 an unchanged line or two around them if it aids reading.
 - Order the questions by where their lines appear in the diff.
-Keep each `question` to a single sentence.
+Keep each `question` to a single sentence, written plainly: it must make \
+sense on its own, with no role-play in it.
+
+Give each question a `quip`: one short line the goblin says just before \
+asking, in character. The goblins are on an RPG quest through the diff and \
+talk to each other: the Lorekeeper has already opened by asking the \
+developer to tell the tale of the whole change, so let each quip react to \
+the goblin who spoke before it, or hand over to the next, so that read in \
+order the quips make a conversation. Keep quips playful and short, never \
+insulting to the developer, and never give away the answer in one.
 
 Also give each question a `reference_answer`: a short model answer to it, \
 one or two sentences in plain language, which is shown to the developer only \
@@ -77,12 +156,21 @@ _EXAM_QUESTIONS_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
+                    "goblin": {"type": "string", "enum": list(GOBLINS)},
+                    "quip": {"type": "string"},
                     "question": {"type": "string"},
                     "start_line": {"type": "integer"},
                     "end_line": {"type": "integer"},
                     "reference_answer": {"type": "string"},
                 },
-                "required": ["question", "start_line", "end_line", "reference_answer"],
+                "required": [
+                    "goblin",
+                    "quip",
+                    "question",
+                    "start_line",
+                    "end_line",
+                    "reference_answer",
+                ],
                 "additionalProperties": False,
             },
         }
@@ -169,6 +257,9 @@ class ExamQuestion:
     end_line: int | None = None
     # Shown only if the developer runs out of attempts on this question.
     reference_answer: str = ""
+    # Which of GOBLINS asks it, and what they say first. Flavour only.
+    goblin: str = DEFAULT_GOBLIN
+    quip: str = ""
 
 
 @dataclass
@@ -211,14 +302,14 @@ class FakeGrader:
         self, diff: str, count: int, avoid: list[str] | None = None
     ) -> list[ExamQuestion]:
         """High-level question, then scoped questions over equal slices of the diff."""
-        questions = [
-            ExamQuestion(question=HIGH_LEVEL_QUESTION, reference_answer="FAKE reference answer 1")
-        ]
+        questions = [_high_level_question(reference_answer="FAKE reference answer 1")]
         scoped = max(count - 1, 0)
         if scoped == 0:
             return questions
         total = max(len(diff.splitlines()), 1)
         size = max(total // scoped, 1)
+        # Every goblin but the Lorekeeper (who opened), in turn.
+        askers = [key for key in GOBLINS if key != DEFAULT_GOBLIN]
         for n in range(scoped):
             start = n * size + 1
             end = total if n == scoped - 1 else min((n + 1) * size, total)
@@ -230,6 +321,8 @@ class FakeGrader:
                     start_line=start,
                     end_line=end,
                     reference_answer=f"FAKE reference answer {n + 2}",
+                    goblin=askers[n % len(askers)],
+                    quip=f"FAKE quip {n + 2}",
                 )
             )
         return questions
@@ -275,13 +368,13 @@ class RealGrader:
         `avoid` lists questions from an earlier attempt, so a restart asks fresh ones."""
         scoped_wanted = max(count - 1, 0)
         if scoped_wanted == 0:
-            return [ExamQuestion(question=HIGH_LEVEL_QUESTION)]
+            return [_high_level_question()]
         line_count = len(diff.splitlines())
         try:
             async with self._client_factory() as client:
                 data = await self._call(
                     client,
-                    system=_EXAM_GEN_SYSTEM_PROMPT.format(count=scoped_wanted),
+                    system=_exam_system_prompt(scoped_wanted),
                     user_content=_exam_user_content(diff, avoid),
                     output_schema=_EXAM_QUESTIONS_SCHEMA,
                 )
@@ -291,7 +384,7 @@ class RealGrader:
             raise
         except Exception as exc:  # httpx errors, timeouts, anything unexpected
             raise GradingError(f"exam generation call failed: {exc}") from exc
-        return [ExamQuestion(question=HIGH_LEVEL_QUESTION), *scoped[:scoped_wanted]]
+        return [_high_level_question(), *scoped[:scoped_wanted]]
 
     async def grade_answer(self, interpretation: str, question: str, answer: str) -> QuestionMark:
         try:
@@ -428,6 +521,22 @@ def _extract_text(data: dict) -> str:
     raise GradingError(f"model response contained no text block: {data!r}")
 
 
+def _high_level_question(reference_answer: str = "") -> ExamQuestion:
+    return ExamQuestion(
+        question=HIGH_LEVEL_QUESTION,
+        reference_answer=reference_answer,
+        goblin=DEFAULT_GOBLIN,
+        quip=HIGH_LEVEL_QUIP,
+    )
+
+
+def _exam_system_prompt(count: int) -> str:
+    party = "\n".join(
+        f"- `{key}`: {g.name}, {g.title}. Hunts for {g.hunts}." for key, g in GOBLINS.items()
+    )
+    return _EXAM_GEN_SYSTEM_PROMPT.format(count=count, party=party)
+
+
 def _exam_user_content(diff: str, avoid: list[str] | None) -> str:
     content = f"Numbered diff:\n\n{_number_diff(diff)}"
     if avoid:
@@ -491,12 +600,17 @@ def _parse_questions(text: str, line_count: int) -> list[ExamQuestion]:
             continue
         start, end = _clamp_anchor(item.get("start_line"), item.get("end_line"), line_count)
         reference = item.get("reference_answer")
+        goblin = item.get("goblin")
+        quip = item.get("quip")
         out.append(
             ExamQuestion(
                 question=question.strip(),
                 start_line=start,
                 end_line=end,
                 reference_answer=reference.strip() if isinstance(reference, str) else "",
+                # An unknown goblin is not worth losing the question over.
+                goblin=goblin if goblin in GOBLINS else DEFAULT_GOBLIN,
+                quip=quip.strip() if isinstance(quip, str) else "",
             )
         )
     return out
