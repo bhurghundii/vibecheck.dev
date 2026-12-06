@@ -1,10 +1,29 @@
 # vibecheck - quizzes your team on their AI's code before it merges
 
+## Try it on your own code, no server needed
+
+The `vibecheck` CLI runs the same questions and grading in your terminal, against your own branch or any PR. All you need is an Anthropic API key.
+
+```sh
+brew install bhurghundii/tap/vibecheck
+export ANTHROPIC_API_KEY=sk-ant-...
+
+cd your-repo
+vibecheck            # this branch against main
+vibecheck --pr 123   # a GitHub PR (needs the gh CLI)
+```
+
+Not on Homebrew? `uv tool install git+https://github.com/bhurghundii/vibecheck.dev` works too. `vibecheck --fake` does a dry run with no API calls.
+
+Type your answer and finish it with an empty line. On the first line you can also type `:explain`, `:skip` or `:quit`. It's practice: nothing is stored and the PR's merge gate isn't touched. The [full guide](https://bhurghundii.com/vibecheck.dev/local-cli/) covers every option.
+
+## What is vibecheck?
+
 https://github.com/user-attachments/assets/497f427e-182e-4446-ac0c-ed6f1ad8ea28
 
 **vibecheck is a self-hosted merge gate for GitHub pull requests. Before a PR can merge, the person who opened it has to show they understand their own change.**
 
-This is self-hosted. You will need to host the Docker container plus a Postgres database, on your own server or cloud account. It is BYOK (Anthropic Claude)
+This is self-hosted. You will need to host the Docker container plus a Postgres database, on your own server or cloud account. It is BYOK: an Anthropic API key, or [Amazon Bedrock](https://bhurghundii.com/vibecheck.dev/configuration/#amazon-bedrock) in your own AWS account
 
 ## How it works
 
@@ -74,6 +93,7 @@ Full docs live at **https://bhurghundii.com/vibecheck.dev/** (source in [`docs/`
 - [Quiz yourself locally](https://bhurghundii.com/vibecheck.dev/local-cli/) with the `vibecheck` CLI
 - [Configuration](https://bhurghundii.com/vibecheck.dev/configuration/)
 - [Deploying to Railway](https://bhurghundii.com/vibecheck.dev/deploy-railway/) and the [pre-launch security checklist](https://bhurghundii.com/vibecheck.dev/security/)
+- [Deploying to AWS ECS](https://bhurghundii.com/vibecheck.dev/deploy-aws-ecs/): Fargate, RDS and Claude on Bedrock from one CloudFormation template. Anthropic models on Bedrock need a one-time use-case form in your AWS account first
 - [Local development](https://bhurghundii.com/vibecheck.dev/development/) and [limitations](https://bhurghundii.com/vibecheck.dev/limitations/)
 
 ## License
