@@ -32,8 +32,9 @@
   Zipzap the Speed Goblin (performance), Bumblefoot the Clumsy Goblin (edge
   cases and what breaks) and Lockjaw the Security Goblin. A goblin only
   speaks when the diff gives it something real. Each screen shows the
-  goblin and a one-line in-character quip, and read in order the quips make
-  a conversation; the question itself stays plain, so marking is unchanged.
+  goblin and a one-line in-character quip, chattered in the voice of a
+  self-transforming machine elf, and read in order the quips make a
+  conversation; the question itself stays plain, so marking is unchanged.
   The blind interpretation now also notes the performance, security and
   failure-mode points the diff makes visible, so those questions can be
   marked. Sessions created before this change show no goblins.

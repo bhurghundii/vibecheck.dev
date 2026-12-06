@@ -118,7 +118,7 @@ def test_first_screen_is_the_high_level_question_with_both_buttons(vibecheck_env
     assert "Submit answer" in page.text
     assert "Explain it for me" in page.text
     assert "Old Mossbeard" in page.text  # the Lorekeeper opens
-    assert "the traveller tells us the tale" in page.text
+    assert "the traveller sings us its whole tale" in page.text
 
 
 def test_a_scoped_screen_shows_the_goblin_asking(vibecheck_env) -> None:

@@ -239,6 +239,7 @@ def test_exam_prompt_introduces_every_goblin() -> None:
     for key, goblin in GOBLINS.items():
         assert f"`{key}`: {goblin.name}" in prompt
     assert "no role-play in it" in prompt
+    assert "self-transforming machine elves" in prompt
 
 
 def test_exam_schema_limits_goblin_to_the_party() -> None:

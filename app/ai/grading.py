@@ -76,7 +76,10 @@ DEFAULT_GOBLIN = "lorekeeper"
 # Fixed first question; it covers the whole change, so it has no line anchor.
 # The Lorekeeper always asks it, so the party opens with the whole story.
 HIGH_LEVEL_QUESTION = "How does this change work on a high level?"
-HIGH_LEVEL_QUIP = "Hold your axes, the lot of you. Before anyone pokes at it, the traveller tells us the tale."
+HIGH_LEVEL_QUIP = (
+    "Tik-tik-tik, the lattice unfolds! Fold your jewelled axes, siblings: before "
+    "anyone pokes the glimmering thing, the traveller sings us its whole tale."
+)
 
 _MAX_TOKENS = 16000
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504, 529})
@@ -143,6 +146,14 @@ developer to tell the tale of the whole change, so let each quip react to \
 the goblin who spoke before it, or hand over to the next, so that read in \
 order the quips make a conversation. Keep quips playful and short, never \
 insulting to the developer, and never give away the answer in one.
+
+The goblins talk like self-transforming machine elves: giddy, chattering, \
+tumbling over themselves with delight, in ornate half-sense full of jewelled \
+gears, folding geometry, fractal lattices, humming syllables and \
+impossible objects they hold up for the developer to behold. Each keeps its \
+own hunt and temperament under the shimmer, and the quip must still hint \
+plainly enough at what that goblin is about to ask. Only the quip talks \
+this way: the `question` stays plain.
 
 Also give each question a `reference_answer`: a short model answer to it, \
 one or two sentences in plain language, which is shown to the developer only \
