@@ -117,6 +117,20 @@ def test_first_screen_is_the_high_level_question_with_both_buttons(vibecheck_env
     assert "acquire_lock" in page.text  # whole diff on the high-level screen
     assert "Submit answer" in page.text
     assert "Explain it for me" in page.text
+    assert "Old Mossbeard" in page.text  # the Lorekeeper opens
+    assert "the traveller sings us its whole tale" in page.text
+
+
+def test_a_scoped_screen_shows_the_goblin_asking(vibecheck_env) -> None:
+    repo = f"octo/goblin-{secrets.token_hex(4)}"
+    with TestClient(app) as client:
+        token = _token_from_url(_create_session(client, vibecheck_env.token, repo=repo)["session_url"])
+        _pass_screen(client, token, 0)
+        page = client.get(f"/s/{token}", params={"step": 1})
+
+    assert 'class="speaker speaker-performance"' in page.text
+    assert "Zipzap" in page.text
+    assert "FAKE quip 2" in page.text
 
 
 def test_wrong_answer_keeps_the_screen_open_for_another_try(vibecheck_env, database_url: str) -> None:

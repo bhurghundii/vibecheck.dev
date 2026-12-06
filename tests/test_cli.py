@@ -177,6 +177,12 @@ def test_a_scoped_question_shows_its_slice_of_the_diff() -> None:
     assert "billing/webhooks.py · lines" in out
 
 
+def test_each_question_names_the_goblin_asking_it() -> None:
+    _, out = _run(FakeGrader(), PASS, "", ":quit")
+    assert "Old Mossbeard, the Lorekeeper: Tik-tik-tik, the lattice unfolds!" in out
+    assert "Zipzap, the Speed Goblin: FAKE quip 2" in out
+
+
 # --- main -------------------------------------------------------------------
 
 

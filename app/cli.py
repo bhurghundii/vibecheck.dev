@@ -28,7 +28,7 @@ from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import TextIO
 
-from app.ai.grading import ExamQuestion, FakeGrader, Grader, GradingError, RealGrader
+from app.ai.grading import GOBLINS, ExamQuestion, FakeGrader, Grader, GradingError, RealGrader
 from app.evaluator import count_changed_lines, evaluate, question_count_for
 
 EXIT_PASSED = 0
@@ -329,6 +329,10 @@ class Walkthrough:
                     line = self._s.red(line)
                 self._say(f"{self._s.dim(str(n).rjust(width))} {line}")
             self._say()
+        goblin = GOBLINS.get(question.goblin)
+        if goblin is not None:
+            speaker = self._s.bold(goblin.name) + self._s.dim(f", {goblin.title}")
+            self._say(f"{speaker}: {question.quip}" if question.quip else speaker)
         self._say(self._s.bold(question.question))
 
     async def _screen(
